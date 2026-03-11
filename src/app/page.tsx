@@ -313,8 +313,8 @@ export default function BookingPage() {
                     "relative flex overflow-hidden flex-col gap-2 p-5 rounded-[2rem] border transition-all duration-300 group backdrop-blur-xl",
                     isBooked 
                       ? isItMe 
-                        ? 'bg-gradient-to-br from-indigo-50 to-white border-indigo-200 shadow-md shadow-indigo-100/50 scale-[1.02] z-[1] ring-1 ring-indigo-100' 
-                        : 'bg-slate-50 border-slate-200 shadow-inner opacity-75 cursor-not-allowed'
+                        ? 'bg-gradient-to-br from-orange-50 to-white border-orange-200 shadow-md shadow-orange-100/50 scale-[1.02] z-[1] ring-1 ring-orange-100' 
+                        : 'bg-orange-50/50 border-orange-100 shadow-inner opacity-80 cursor-not-allowed'
                       : isPast
                         ? 'bg-slate-50/50 border-slate-100 opacity-60 cursor-not-allowed'
                         : 'bg-white border-slate-100 shadow-lg shadow-slate-200/50 hover:border-indigo-100 hover:shadow-xl hover:shadow-indigo-200/50 hover:-translate-y-0.5 cursor-pointer active:scale-95'
@@ -324,20 +324,20 @@ export default function BookingPage() {
                     <div className="flex items-center gap-3">
                       <div className={cn(
                         "w-20 h-12 rounded-2xl flex items-center justify-center text-sm font-bold font-mono tracking-tighter",
-                        isBooked ? (isItMe ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200/70 text-slate-500') : 'bg-slate-50 text-slate-600 border border-slate-100'
+                        isBooked ? (isItMe ? 'bg-orange-100 text-orange-700' : 'bg-orange-100/60 text-orange-600') : 'bg-slate-50 text-slate-600 border border-slate-100'
                       )}>
                         {slot}
                       </div>
                       <div className="flex flex-col">
                         <span className={cn(
                           "text-[10px] font-semibold uppercase tracking-[0.2em]",
-                          isBooked ? (isItMe ? 'text-indigo-500/80' : 'text-slate-400') : 'text-slate-400'
+                          isBooked ? (isItMe ? 'text-orange-600/80' : 'text-orange-500/70') : 'text-slate-400'
                         )}>
                           {isBooked ? 'Status' : 'Availability'}
                         </span>
                         <span className={cn(
                           "text-xl font-bold tracking-tight leading-none pt-0.5",
-                          isBooked ? (isItMe ? 'text-indigo-900' : 'text-slate-500') : 'text-slate-800'
+                          isBooked ? (isItMe ? 'text-orange-900' : 'text-orange-700') : 'text-slate-800'
                         )}>
                           {isBooked ? 'Reserved' : 'Available'}
                         </span>
@@ -351,8 +351,8 @@ export default function BookingPage() {
                         </div>
                       ) : isBooked ? (
                         isItMe 
-                          ? <div className="bg-indigo-600 p-2.5 rounded-full shadow-md shadow-indigo-200 ring-4 ring-indigo-50"><Check className="w-6 h-6 text-white stroke-[3px]" /></div>
-                          : <div className="text-[10px] font-bold text-slate-500 border border-slate-200 px-3 py-1 rounded-full bg-slate-50 shadow-sm">RESERVED</div>
+                          ? <div className="bg-orange-500 p-2.5 rounded-full shadow-md shadow-orange-200 ring-4 ring-orange-50"><Check className="w-6 h-6 text-white stroke-[3px]" /></div>
+                          : <div className="text-[10px] font-bold text-orange-600 border border-orange-200 px-3 py-1 rounded-full bg-orange-50 shadow-sm">RESERVED</div>
                       ) : isPast ? (
                         <div className="bg-slate-200 text-slate-500 font-semibold text-[10px] tracking-widest px-4 py-2 rounded-xl shadow-none uppercase">
                           Passed
