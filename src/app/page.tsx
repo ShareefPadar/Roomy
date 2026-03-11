@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { format, addDays, subDays, isSameDay } from 'date-fns'
+import { format, addDays, subDays, isSameDay, isBefore, parse } from 'date-fns'
 import { supabase } from '@/lib/supabase'
 import { ChevronLeft, ChevronRight, Loader2, Check, Calendar as CalendarIcon, X, Clock, User, ListOrdered } from 'lucide-react'
 import { DayPicker } from 'react-day-picker'
@@ -36,15 +36,15 @@ const generateTimeSlots = () => {
 const timeSlots = generateTimeSlots()
 
 export default function BookingPage() {
-  const [selectedMember, setSelectedMember] = useState(members[0])
+  const [selectedMember, setSelectedMember] = useState("")
   const [selectedDate, setSelectedDate] = useState(new Date())
   const [bookings, setBookings] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [bookingInProgress, setBookingInProgress] = useState<string | null>(null)
   const [showCalendar, setShowCalendar] = useState(false)
   const [now, setNow] = useState(new Date())
-  const [isHeaderVisible, setIsHeaderVisible] = useState(true)
-  const [lastScrollY, setLastScrollY] = useState(0)
+  const [slotToBook, setSlotToBook] = useState<string | null>(null)
+  const [memberError, setMemberError] = useState(false)
   const calendarRef = useRef<HTMLDivElement>(null)
 
   const dateStr = format(selectedDate, 'yyyy-MM-dd')
@@ -69,22 +69,7 @@ export default function BookingPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY
-      if (currentScrollY < 10) {
-        setIsHeaderVisible(true)
-      } else if (currentScrollY > lastScrollY) {
-        setIsHeaderVisible(false) // Scrolling down
-      } else {
-        setIsHeaderVisible(true) // Scrolling up
-      }
-      setLastScrollY(currentScrollY)
-    }
-
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => window.removeEventListener("scroll", handleScroll)
-  }, [lastScrollY])
+  // Removed scroll listener
 
   const fetchBookings = async () => {
     setLoading(true)
@@ -119,16 +104,26 @@ export default function BookingPage() {
     return `${m}:${s.toString().padStart(2, '0')}`;
   }, [now]);
 
-  const handleBookSlot = async (timeSlot: string) => {
-    // If it's already booked by someone else, don't allow booking
-    if (bookings.find(b => b.time_slot === timeSlot)) return;
+  const initiateBooking = (timeSlot: string) => {
+    if (!selectedMember) {
+      setMemberError(true)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
+    setMemberError(false)
+    setSlotToBook(timeSlot)
+  }
 
-    setBookingInProgress(timeSlot)
+  const confirmBooking = async () => {
+    if (!slotToBook) return;
+    setBookingInProgress(slotToBook)
+    const slot = slotToBook
+    setSlotToBook(null)
     
     const newBooking = {
       member_name: selectedMember,
       booking_date: dateStr,
-      time_slot: timeSlot,
+      time_slot: slot,
     }
 
     const { data, error } = await supabase
@@ -146,7 +141,7 @@ export default function BookingPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-slate-50/50 flex flex-col items-center font-sans pb-10 overflow-hidden">
+    <div className="relative min-h-screen bg-white flex flex-col items-center font-sans pb-10 overflow-hidden">
       
       {/* Animated Washing Machine Background */}
       <div className="fixed inset-0 z-0 pointer-events-none flex items-center justify-center overflow-hidden mix-blend-multiply opacity-50">
@@ -156,10 +151,7 @@ export default function BookingPage() {
       </div>
 
       {/* Header section (Glassmorphism) */}
-      <div className={cn(
-        "w-full bg-white/70 backdrop-blur-xl shadow-lg shadow-indigo-500/5 p-4 sticky top-0 z-20 border-b border-white/50 transition-transform duration-300 ease-in-out",
-        isHeaderVisible ? "translate-y-0" : "-translate-y-full"
-      )}>
+      <div className="w-full bg-white/90 backdrop-blur-xl shadow-lg shadow-indigo-500/5 p-4 sticky top-0 z-20 border-b border-white">
         <div className="max-w-md mx-auto space-y-4 relative z-10">
           <div className="flex items-center justify-between">
              <div className="flex flex-col">
@@ -205,18 +197,27 @@ export default function BookingPage() {
           {/* Controls */}
           <div className="flex flex-col gap-3">
             <div className="space-y-1">
-              <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1">Booking as:</label>
+              <label className={cn("text-[10px] font-bold uppercase tracking-widest pl-1", memberError ? "text-amber-600" : "text-slate-500")}>
+                {memberError ? "Please Select Member" : "Booking as:"}
+              </label>
               <div className="relative">
                 <select 
-                  className="w-full p-3 pl-10 border border-white/60 rounded-2xl shadow-sm bg-white/60 backdrop-blur-md text-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-400/20 focus:border-slate-400 font-semibold transition-all text-lg appearance-none"
+                  className={cn(
+                    "w-full p-3 pl-10 border rounded-2xl shadow-sm bg-white/60 backdrop-blur-md text-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-400/20 font-semibold transition-all text-lg appearance-none",
+                    memberError ? "border-amber-400 focus:border-amber-400 bg-amber-50" : "border-white/60 focus:border-slate-400"
+                  )}
                   value={selectedMember}
-                  onChange={(e) => setSelectedMember(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedMember(e.target.value)
+                    setMemberError(false)
+                  }}
                 >
+                  <option value="" disabled>Select Member</option>
                   {members.map(m => (
                     <option key={m} value={m}>{m}</option>
                   ))}
                 </select>
-                <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <User className={cn("absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5", memberError ? "text-amber-500" : "text-slate-400")} />
               </div>
             </div>
 
@@ -297,38 +298,46 @@ export default function BookingPage() {
               const isBooked = !!booking
               const isItMe = isBooked && booking.member_name === selectedMember
               const isBookingNow = bookingInProgress === slot
+              const slotDateTime = parse(slot, 'hh:mm a', selectedDate)
+              const isPast = isBefore(slotDateTime, now)
 
               return (
                 <div 
                   key={slot} 
-                  onClick={() => handleBookSlot(slot)}
+                  onClick={() => {
+                     if (!isBooked && !isPast) {
+                        initiateBooking(slot)
+                     }
+                  }}
                   className={cn(
                     "relative flex overflow-hidden flex-col gap-2 p-5 rounded-[2rem] border transition-all duration-300 group backdrop-blur-xl",
                     isBooked 
                       ? isItMe 
-                        ? 'bg-gradient-to-br from-white to-slate-50/50 border-slate-300 shadow-sm scale-[1.02] z-[1]' 
-                        : 'bg-amber-50/30 border-amber-100/50 opacity-80 cursor-not-allowed'
-                      : 'bg-white/60 border-white/60 shadow-lg shadow-slate-200/20 hover:bg-white/80 hover:border-slate-300 hover:shadow-xl hover:shadow-slate-300/20 hover:-translate-y-1 cursor-pointer active:scale-95'
+                        ? 'bg-gradient-to-br from-indigo-50 to-white border-indigo-200 shadow-md shadow-indigo-100/50 scale-[1.02] z-[1] ring-1 ring-indigo-100' 
+                        : 'bg-slate-50 border-slate-200 shadow-inner opacity-75 cursor-not-allowed'
+                      : isPast
+                        ? 'bg-slate-50/50 border-slate-100 opacity-60 cursor-not-allowed'
+                        : 'bg-white border-slate-100 shadow-lg shadow-slate-200/50 hover:border-indigo-100 hover:shadow-xl hover:shadow-indigo-200/50 hover:-translate-y-0.5 cursor-pointer active:scale-95'
                   )}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className={cn(
                         "w-20 h-12 rounded-2xl flex items-center justify-center text-sm font-bold font-mono tracking-tighter",
-                        isBooked ? 'bg-slate-200 text-slate-500' : 'bg-slate-100 text-slate-600'
+                        isBooked ? (isItMe ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-200/70 text-slate-500') : 'bg-slate-50 text-slate-600 border border-slate-100'
                       )}>
                         {slot}
                       </div>
                       <div className="flex flex-col">
                         <span className={cn(
                           "text-[10px] font-semibold uppercase tracking-[0.2em]",
-                          isBooked ? (isItMe ? 'text-slate-500' : 'text-amber-600/70') : 'text-slate-400'
+                          isBooked ? (isItMe ? 'text-indigo-500/80' : 'text-slate-400') : 'text-slate-400'
                         )}>
                           {isBooked ? 'Status' : 'Availability'}
                         </span>
                         <span className={cn(
                           "text-xl font-bold tracking-tight leading-none pt-0.5",
-                          isBooked ? (isItMe ? 'text-slate-800' : 'text-amber-900/80') : 'text-slate-700'
+                          isBooked ? (isItMe ? 'text-indigo-900' : 'text-slate-500') : 'text-slate-800'
                         )}>
                           {isBooked ? 'Reserved' : 'Available'}
                         </span>
@@ -342,8 +351,12 @@ export default function BookingPage() {
                         </div>
                       ) : isBooked ? (
                         isItMe 
-                          ? <div className="bg-slate-800 p-2.5 rounded-full shadow-md ring-4 ring-slate-100"><Check className="w-6 h-6 text-white stroke-[3px]" /></div>
-                          : <div className="text-[10px] font-bold text-amber-600/80 border border-amber-200/60 px-3 py-1 rounded-full bg-white/80 backdrop-blur-sm shadow-sm ring-4 ring-white/50">RESERVED</div>
+                          ? <div className="bg-indigo-600 p-2.5 rounded-full shadow-md shadow-indigo-200 ring-4 ring-indigo-50"><Check className="w-6 h-6 text-white stroke-[3px]" /></div>
+                          : <div className="text-[10px] font-bold text-slate-500 border border-slate-200 px-3 py-1 rounded-full bg-slate-50 shadow-sm">RESERVED</div>
+                      ) : isPast ? (
+                        <div className="bg-slate-200 text-slate-500 font-semibold text-[10px] tracking-widest px-4 py-2 rounded-xl shadow-none uppercase">
+                          Passed
+                        </div>
                       ) : (
                         <div className="bg-slate-900 text-white font-semibold text-[10px] tracking-widest px-4 py-2 rounded-xl shadow-md hover:bg-slate-800 transition-colors uppercase">
                           Book
@@ -420,7 +433,7 @@ export default function BookingPage() {
          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-xs bg-white/70 backdrop-blur-2xl border border-white/60 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] rounded-[32px] p-4 py-3 z-50 flex items-center justify-between gap-4">
             <div className="flex flex-col">
                <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Active Member</span>
-               <span className="text-base font-bold text-slate-800 uppercase">{selectedMember}</span>
+               <span className="text-base font-bold text-slate-800 uppercase">{selectedMember || "None"}</span>
             </div>
             <div className="h-8 w-[2px] bg-slate-200/50"></div>
             <div className="flex flex-col items-end">
@@ -428,6 +441,54 @@ export default function BookingPage() {
                <span className="text-base font-bold text-slate-800">{bookings.length} slots</span>
             </div>
          </div>
+      )}
+
+      {/* Confirmation Bottom Sheet */}
+      {slotToBook && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
+          <div 
+             className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" 
+             onClick={() => setSlotToBook(null)}
+          ></div>
+          <div className="relative bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl animate-in slide-in-from-bottom-8 fade-in duration-300">
+             <div className="flex justify-between items-start mb-6">
+                <div className="flex flex-col">
+                   <h3 className="text-xl font-bold text-slate-800 tracking-tight">Confirm Booking</h3>
+                   <span className="text-sm font-medium text-slate-500">You are about to reserve this slot.</span>
+                </div>
+                <button onClick={() => setSlotToBook(null)} className="p-2 bg-slate-100 hover:bg-slate-200 rounded-full transition-colors">
+                   <X className="w-5 h-5 text-slate-500" />
+                </button>
+             </div>
+             
+             <div className="bg-slate-50 rounded-2xl p-4 mb-6 border border-slate-100 flex items-center justify-between">
+                <div className="flex flex-col">
+                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Time Slot</span>
+                   <span className="text-lg font-bold text-slate-800">{slotToBook}</span>
+                </div>
+                <div className="h-10 w-px bg-slate-200"></div>
+                <div className="flex flex-col items-end">
+                   <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Date</span>
+                   <span className="text-lg font-bold text-slate-800">{format(selectedDate, 'MMM do')}</span>
+                </div>
+             </div>
+             
+             <div className="flex gap-3">
+                <button 
+                  onClick={() => setSlotToBook(null)}
+                  className="flex-1 py-3.5 px-4 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={confirmBooking}
+                  className="flex-1 py-3.5 px-4 bg-slate-900 text-white font-bold rounded-xl shadow-lg shadow-slate-900/20 hover:bg-slate-800 transition-colors"
+                >
+                  Confirm
+                </button>
+             </div>
+          </div>
+        </div>
       )}
     </div>
   )
