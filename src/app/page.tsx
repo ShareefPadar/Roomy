@@ -28,7 +28,6 @@ const generateTimeSlots = () => {
     const ampm = i < 12 ? 'AM' : 'PM'
     const hourStr = hour.toString().padStart(2, '0')
     slots.push(`${hourStr}:00 ${ampm}`)
-    slots.push(`${hourStr}:30 ${ampm}`)
   }
   return slots
 }
@@ -89,16 +88,14 @@ export default function BookingPage() {
   const liveBooking = useMemo(() => {
     if (!isSameDay(selectedDate, now)) return null;
     const currentH = now.getHours();
-    const currentM = now.getMinutes();
-    const slotIdx = currentH * 2 + (currentM >= 30 ? 1 : 0);
-    const currentSlotTime = timeSlots[slotIdx];
+    const currentSlotTime = timeSlots[currentH];
     return bookings.find(b => b.time_slot === currentSlotTime);
   }, [bookings, now, selectedDate]);
 
   const timeLeft = useMemo(() => {
     const minutes = now.getMinutes();
     const seconds = now.getSeconds();
-    const remainingSeconds = (30 * 60) - ((minutes % 30) * 60 + seconds);
+    const remainingSeconds = (60 * 60) - (minutes * 60 + seconds);
     const m = Math.floor(remainingSeconds / 60);
     const s = remainingSeconds % 60;
     return `${m}:${s.toString().padStart(2, '0')}`;
@@ -110,6 +107,15 @@ export default function BookingPage() {
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
+    
+    const uniqueBookedMembers = Array.from(new Set(bookings.map(b => b.member_name)))
+    const isAlreadyBooked = uniqueBookedMembers.includes(selectedMember)
+    
+    if (!isAlreadyBooked && uniqueBookedMembers.length >= 3) {
+      alert("Daily limit reached! Only 3 unique members are allowed to book per day.")
+      return
+    }
+
     setMemberError(false)
     setSlotToBook(timeSlot)
   }
@@ -300,12 +306,15 @@ export default function BookingPage() {
               const isBookingNow = bookingInProgress === slot
               const slotDateTime = parse(slot, 'hh:mm a', selectedDate)
               const isPast = isBefore(slotDateTime, now)
+              
+              const uniqueBookedMembers = Array.from(new Set(bookings.map(b => b.member_name)))
+              const isLimitReached = !isBooked && uniqueBookedMembers.length >= 3 && !uniqueBookedMembers.includes(selectedMember)
 
               return (
                 <div 
                   key={slot} 
                   onClick={() => {
-                     if (!isBooked && !isPast) {
+                     if (!isBooked && !isPast && !isLimitReached) {
                         initiateBooking(slot)
                      }
                   }}
@@ -315,7 +324,7 @@ export default function BookingPage() {
                       ? isItMe 
                         ? 'bg-gradient-to-br from-orange-50 to-white border-orange-200 shadow-md shadow-orange-100/50 scale-[1.02] z-[1] ring-1 ring-orange-100' 
                         : 'bg-orange-50/50 border-orange-100 shadow-inner opacity-80 cursor-not-allowed'
-                      : isPast
+                      : isPast || isLimitReached
                         ? 'bg-slate-50/50 border-slate-100 opacity-60 cursor-not-allowed'
                         : 'bg-white border-slate-100 shadow-lg shadow-slate-200/50 hover:border-indigo-100 hover:shadow-xl hover:shadow-indigo-200/50 hover:-translate-y-0.5 cursor-pointer active:scale-95'
                   )}
@@ -356,6 +365,10 @@ export default function BookingPage() {
                       ) : isPast ? (
                         <div className="bg-slate-200 text-slate-500 font-semibold text-[10px] tracking-widest px-4 py-2 rounded-xl shadow-none uppercase">
                           Passed
+                        </div>
+                      ) : isLimitReached ? (
+                        <div className="bg-slate-100 text-slate-400 font-semibold text-[10px] tracking-widest px-4 py-2 rounded-xl shadow-none uppercase">
+                          Full
                         </div>
                       ) : (
                         <div className="bg-slate-900 text-white font-semibold text-[10px] tracking-widest px-4 py-2 rounded-xl shadow-md hover:bg-slate-800 transition-colors uppercase">
@@ -437,8 +450,10 @@ export default function BookingPage() {
             </div>
             <div className="h-8 w-[2px] bg-slate-200/50"></div>
             <div className="flex flex-col items-end">
-               <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Reserved Today</span>
-               <span className="text-base font-bold text-slate-800">{bookings.length} slots</span>
+               <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Daily Capacity</span>
+               <span className={cn("text-base font-bold", Array.from(new Set(bookings.map(b => b.member_name))).length >= 3 ? "text-orange-600" : "text-slate-800")}>
+                 {Array.from(new Set(bookings.map(b => b.member_name))).length} / 3 People
+               </span>
             </div>
          </div>
       )}
