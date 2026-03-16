@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Stackz",
-  description: "Modern laundry booking management",
+  title: "Roomy",
+  description: "Roomy - Bedspace Management OS",
 };
 
 export const viewport: Viewport = {
